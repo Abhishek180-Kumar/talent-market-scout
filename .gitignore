@@ -16,3 +16,6 @@ venv/
 # Assessment material: must NOT be in the public repo
 *Assessment*.pdf
 Joveo_*.pdf
+
+# Streamlit secrets: never commit
+.streamlit/secrets.toml

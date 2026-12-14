@@ -112,6 +112,23 @@ The answer is recorded under "Run notes" in the brief.
 
 Each run writes `brief.json` and `brief.md` into the `--out` folder.
 
+## Web app (Streamlit)
+
+Run the same agent in a browser:
+
+```bash
+streamlit run streamlit_app.py
+```
+
+Enter a role and location, answer the clarifying question if one appears, and download `brief.json`
+or `brief.md`. Keys come from `.streamlit/secrets.toml` (copy `.streamlit/secrets.toml.example`) or
+from your environment variables. Never commit `secrets.toml`.
+
+**Live demo:** LIVE_DEMO_URL_HERE
+
+Streamlit Community Cloud runs the app from this repo. The keys are stored in the app's Secrets there,
+not in the code.
+
 ## Run in VS Code
 
 1. Open the `talent-market-scout` folder in VS Code (File, then Open Folder).
@@ -199,7 +216,11 @@ talent-market-scout/
 ├── README.md
 ├── WRITEUP_AND_INTERVIEW_PREP.md
 ├── tests/
-│   └── test_agent_offline.py     # 9 offline tests, no API keys
+│   ├── test_agent_offline.py     # 9 offline tests, no API keys
+│   └── test_streamlit_app.py     # 3 UI tests, no API keys
+├── streamlit_app.py              # web UI (Streamlit)
+├── .streamlit/
+│   └── secrets.toml.example      # placeholders for the Secrets
 ├── .vscode/
 │   └── launch.json               # VS Code run configurations
 └── samples/

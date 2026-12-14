@@ -5,3 +5,4 @@ pydantic>=2
 python-dotenv>=1.0
 requests>=2.31
 langchain-google-genai>=2.0
+streamlit>=1.36
