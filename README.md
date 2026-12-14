@@ -30,6 +30,15 @@ plan -> fetch -> enough postings? --yes--> analyse -> write_brief -> END
 | `write_brief` | Assembles a `MarketBrief` Pydantic model; LLM writes only the prose and outlook |
 | `MemorySaver` | Checkpointer so a paused run resumes on the same `thread_id` |
 
+## LLM provider
+
+The agent uses **Google Gemini** by default when `GOOGLE_API_KEY` is set. Claude (Anthropic) is
+also supported: set `LLM_PROVIDER=anthropic` and `ANTHROPIC_API_KEY`.
+
+Model names change over time. The model is set with `GEMINI_MODEL` (default in code is
+`gemini-2.5-flash`, which Google has retired for new users). The live runs in `samples/` used
+`gemini-3.5-flash-lite`. Set `GEMINI_MODEL=gemini-3.5-flash-lite` in `.env` if the default fails.
+
 ## Setup
 
 Requires Python 3.10 or newer.
@@ -38,11 +47,11 @@ First, make sure you are inside the folder that contains `scout_agent.py`. Check
 (Git Bash) or `dir` (Command Prompt). If you do not see `scout_agent.py`, you are one folder too high
 or too low.
 
-**Windows, Git Bash** (the terminal you are using):
+**Windows, Git Bash:**
 
 ```bash
 python -m venv .venv
-source .venv/Scripts/activate        # note: Scripts on Windows, bin on Mac/Linux
+source .venv/Scripts/activate        # Scripts on Windows, bin on Mac/Linux
 python -m pip install -r requirements.txt
 cp .env.example .env                 # then open .env and fill in your keys
 ```
@@ -66,12 +75,19 @@ cp .env.example .env
 ```
 
 Always use `python -m pip` inside the activated `.venv`, not a bare `pip`. A bare `pip` can point to the
-system Python, which is what caused the "Permission denied" error on Windows.
+system Python, which is what causes "Permission denied" errors on Windows.
 
 After activation your prompt should start with `(.venv)`. If it does not, the environment is not active.
 
-Get a free Adzuna key at https://developer.adzuna.com/ and an Anthropic key at
-https://console.anthropic.com/. Keep both in `.env`. Never commit `.env`.
+### Keys you need (put them in `.env`, never commit it)
+
+| Variable | Where to get it |
+|---|---|
+| `GOOGLE_API_KEY` | Free key from https://aistudio.google.com (Gemini) |
+| `ADZUNA_APP_ID` | https://developer.adzuna.com, Dashboard, API Access Details |
+| `ADZUNA_APP_KEY` | Same page, Application Key |
+
+Optional: `ANTHROPIC_API_KEY` (only for Claude), `GEMINI_MODEL`, `ADZUNA_COUNTRY`.
 
 ## Running
 
@@ -91,8 +107,10 @@ Note: `ADZUNA_COUNTRY` must match the location. Bangalore needs `in`. Texas need
 
 Optional details can be passed with `--details "Senior, remote, INR"`.
 
-Each run writes `brief.json` and `brief.md` into the `--out` folder. The questions asked and
-answers given are listed under "Run notes" in the brief.
+For an ambiguous request, the questions appear in the terminal. Type one answer and press Enter.
+The answer is recorded under "Run notes" in the brief.
+
+Each run writes `brief.json` and `brief.md` into the `--out` folder.
 
 ## Run in VS Code
 
@@ -105,23 +123,28 @@ answers given are listed under "Run notes" in the brief.
    - "Run offline tests" to check the code without any API keys
 5. Press the green play button (F5).
 
-For an ambiguous run, the questions appear in the terminal. Type your answer and press Enter.
-
 ## Testing without API keys
 
 ```bash
 python tests/test_agent_offline.py       # 9 tests: pause, resume, retries, dedupe, stats, errors
-python tests/make_offline_demo.py        # writes samples/offline_demo_FAKE_DATA (fake data, format only)
 ```
 
 The tests replace the LLM and Adzuna with fakes, so they run the real graph logic
-without any network calls or costs. Passing tests do not prove that the real LLM
-produces good skills or that Adzuna returns the postings you expect. Those need a live run.
+without network calls or costs. Passing tests do not prove that the real LLM produces good
+skills or that Adzuna returns the postings you expect. Those need a live run, which is what
+the `samples/` folder shows.
 
 ## Samples
 
-The `samples/` folder holds two runs: one clear request and one ambiguous request that triggers
-the clarifying pause. Each contains `brief.json`, `brief.md`, and the questions asked (if any).
+Both runs were done live with Gemini and Adzuna.
+
+| Run | Request | Postings analysed | Notes |
+|---|---|---|---|
+| `samples/clear_run/` | Data Analyst, Bangalore | 106 | Went straight through, no pause |
+| `samples/ambiguous_run/` | Engineer, Texas | 161 | Agent asked 2 questions; answer: "Software engineer; whole state of Texas, full-time" |
+
+Each folder contains `brief.json` and `brief.md`. The questions asked and the answer given
+are listed under "Run notes" in `samples/ambiguous_run/brief.md`.
 
 ## Design decisions
 
@@ -142,12 +165,14 @@ the clarifying pause. Each contains `brief.json`, `brief.md`, and the questions 
 ## Confidence thresholds
 
 On every insight: High if 30 or more postings support it, Medium if 10 to 29, Low if fewer.
-These are judgement calls, not statistical tests. The write-up explains why.
+These are judgement calls, not statistical tests.
 
 ## Known limitations
 
 - **Single-pass tool calling.** `fetch` makes one round of model tool calls. If the model
   skips a title, the retry loop only widens the date window; it does not add new titles.
+- **Sparse pay data.** In the Bangalore run only 6 of 106 postings (6%) disclosed a usable
+  annual salary, so the salary band is directional, not reliable.
 - **Sequential batches.** Batch analysis runs one batch after another. LangGraph's `Send` API
   for parallel batches is not implemented.
 - **No second pause.** The user cannot approve or edit the search plan before fetching.
@@ -155,10 +180,11 @@ These are judgement calls, not statistical tests. The write-up explains why.
   answer is clear enough. A vague answer goes straight into the plan.
 - **Salary heuristics.** Values under 1,000 are treated as hourly or unknown and excluded.
   This is a rough rule and can misclassify low annual salaries in some markets.
-- **Skill extraction depends on the posting text.** Adzuna descriptions are often truncated
-  to around 1,500 characters in this code, so some skills may be missed.
+- **Skill extraction depends on the posting text.** Adzuna descriptions are truncated to about
+  1,500 characters in this code, so some skills may be missed.
 - **Adzuna coverage varies by country and city.** Small locations may return very few postings,
-  and the brief will say so.
+  and the brief says so.
+- **Model names change.** A retired model name fails with a 404. Change `GEMINI_MODEL` to fix it.
 - **No long-term memory.** The LangGraph Store stretch goal is not implemented.
 - **Not deployed.** This is a command-line app. There is no web UI.
 
@@ -166,11 +192,17 @@ These are judgement calls, not statistical tests. The write-up explains why.
 
 ```
 talent-market-scout/
-├── scout_agent.py        # the whole agent: state, tool, nodes, graph, CLI
+├── scout_agent.py                # the whole agent: state, tool, nodes, graph, CLI
 ├── requirements.txt
-├── .env.example          # placeholders only
+├── .env.example                  # placeholders only
+├── .gitignore                    # keeps .env and caches out of git
 ├── README.md
+├── WRITEUP_AND_INTERVIEW_PREP.md
+├── tests/
+│   └── test_agent_offline.py     # 9 offline tests, no API keys
+├── .vscode/
+│   └── launch.json               # VS Code run configurations
 └── samples/
-    ├── clear_run/        # brief.json, brief.md
-    └── ambiguous_run/    # brief.json, brief.md, questions asked in run notes
+    ├── clear_run/                # brief.json, brief.md
+    └── ambiguous_run/            # brief.json, brief.md (questions asked in run notes)
 ```
