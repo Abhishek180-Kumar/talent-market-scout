@@ -1,0 +1,18 @@
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editors
+.vscode/settings.json
+.idea/
+
+# Assessment material: must NOT be in the public repo
+*Assessment*.pdf
+Joveo_*.pdf
